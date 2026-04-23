@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>PokeCalc Lite - Tab Edition</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-slate-100 text-slate-800 font-sans p-4 md:p-8">
+
+  <div class="max-w-2xl mx-auto space-y-6">
+    <header class="text-center py-4">
+      <h1 class="text-3xl font-extrabold text-blue-600 tracking-tight">PokeCalc <span class="text-xl text-slate-500 font-medium">Lite</span></h1>
+      <p class="text-sm text-slate-500 mt-2">ダメージ計算 ＆ 素早さ比較</p>
+    </header>
+
+    <div class="flex bg-white p-1 rounded-xl shadow-sm border border-slate-200">
+      <button id="tabBtnCalc" onclick="switchTab('calc')" class="flex-1 py-2 text-sm font-bold rounded-lg transition duration-200 bg-blue-600 text-white">⚔️ ダメ計</button>
+      <button id="tabBtnSpeed" onclick="switchTab('speed')" class="flex-1 py-2 text-sm font-bold rounded-lg transition duration-200 text-slate-500 hover:bg-slate-50">⚡ 素早さ</button>
+      <button id="tabBtnMyset" onclick="switchTab('myset')" class="flex-1 py-2 text-sm font-bold rounded-lg transition duration-200 text-slate-500 hover:bg-slate-50">📋 マイセット</button>
+    </div>
+
+    <section id="sectionCalc" class="space-y-6">
+      <div class="bg-white p-6 rounded-2xl shadow-sm border border-slate-200">
+        <h3 class="text-lg font-bold border-b border-slate-100 pb-2 mb-4 text-slate-700">⚔️ ダメージ計算</h3>
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
+          <div>
+            <label class="block text-sm font-medium text-slate-500 mb-1">攻撃側の実数値</label>
+            <input type="number" id="atk" value="150" class="w-full border border-slate-300 rounded-lg p-2 outline-none focus:ring-2 focus:ring-blue-500">
+          </div>
+          <div>
+            <label class="block text-sm font-medium text-slate-500 mb-1">防御側の実数値</label>
+            <input type="number" id="def" value="100" class="w-full border border-slate-300 rounded-lg p-2 outline-none">
+          </div>
+          <div>
+            <label class="block text-sm font-medium text-slate-500 mb-1">技の威力</label>
+            <input type="number" id="power" value="90" class="w-full border border-slate-300 rounded-lg p-2 outline-none">
+          </div>
+        </div>
+        <div class="flex items-center justify-between bg-slate-50 p-4 rounded-xl">
+          <button onclick="calculate()" class="bg-blue-600 hover:bg-blue-700 text-white font-bold py-2 px-6 rounded-lg shadow-sm transition">計算する</button>
+          <div class="text-right">
+            <p class="text-sm text-slate-500">ダメージ乱数</p>
+            <h2 id="result" class="text-2xl font-black text-slate-800">- 〜 -</h2>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="sectionSpeed" class="hidden space-y-6">
+      <div class="bg-white p-6 rounded-2xl shadow-sm border border-slate-200">
+        <h3 class="text-lg font-bold border-b border-slate-100 pb-2 mb-4 text-slate-700">⚡ 素早さ比較リスト</h3>
+        <div class="mb-4 bg-indigo-50 p-4 rounded-xl border border-indigo-100">
+          <label class="block text-sm font-medium text-indigo-700 mb-1">自分の素早さ実数値</label>
+          <div class="flex gap-2">
+            <input type="number" id="compareSpd" value="150" class="w-full border border-indigo-200 rounded-lg p-2 outline-none focus:ring-2 focus:ring-indigo-500">
+            <button onclick="renderSpeedList()" class="bg-indigo-600 hover:bg-indigo-700 text-white font-bold py-2 px-6 rounded-lg whitespace-nowrap transition">比較</button>
+          </div>
+        </div>
+        <div id="speedListContainer" class="max-h-96 overflow-y-auto space-y-2"></div>
+      </div>
+    </section>
+
+    <section id="sectionMyset" class="hidden space-y-6">
+      <div class="bg-white p-6 rounded-2xl shadow-sm border border-slate-200">
+        <h3 class="text-lg font-bold border-b border-slate-100 pb-2 mb-4 text-slate-700">📝 新規登録</h3>
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-4">
+          <input type="text" id="pokeName" placeholder="ポケモン名" class="border p-2 rounded-lg outline-none">
+          <input type="number" id="pokeAtk" placeholder="攻撃" class="border p-2 rounded-lg outline-none">
+          <input type="number" id="pokeSpd" placeholder="素早さ" class="border p-2 rounded-lg outline-none">
+        </div>
+        <button onclick="savePokemon()" class="w-full bg-emerald-500 text-white font-bold py-2 rounded-lg shadow-md hover:bg-emerald-600 transition">リストに保存</button>
+      </div>
+      <div class="bg-white p-6 rounded-2xl shadow-sm border border-slate-200">
+        <h3 class="text-lg font-bold border-b border-slate-100 pb-2 mb-4 text-slate-700">📋 保存済み</h3>
+        <div id="pokemonList" class="space-y-3"></div>
+      </div>
+    </section>
+
+  </div>
+
+  <script>
+    // --- 【なぜやるのか】タブ切り替えの仕組み ---
+    // hiddenクラス（Tailwindの display: none）を付け外しすることで、
+    // ページ遷移させずに一瞬で表示内容を入れ替えています。
+    function switchTab(tabName) {
+      const tabs = ['calc', 'speed', 'myset'];
+      const btns = { calc: 'tabBtnCalc', speed: 'tabBtnSpeed', myset: 'tabBtnMyset' };
+      const sections = { calc: 'sectionCalc', speed: 'sectionSpeed', myset: 'sectionMyset' };
+
+      tabs.forEach(name => {
+        const btn = document.getElementById(btns[name]);
+        const sec = document.getElementById(sections[name]);
+
+        if (name === tabName) {
+          // 選択されたタブを活性化
+          btn.classList.add('bg-blue-600', 'text-white');
+          btn.classList.remove('text-slate-500', 'hover:bg-slate-50');
+          sec.classList.remove('hidden');
+        } else {
+          // それ以外を非活性化
+          btn.classList.remove('bg-blue-600', 'text-white');
+          btn.classList.add('text-slate-500', 'hover:bg-slate-50');
+          sec.classList.add('hidden');
+        }
+      });
+
+      // 素早さタブに切り替えたときはリストを再描画（最新値を反映させるため）
+      if (tabName === 'speed') renderSpeedList();
+    }
+
+    // --- 既存のロジック（そのまま統合） ---
+    window.onload = function() { renderList(); renderSpeedList(); };
+
+    function calculate() {
+      const atk = parseFloat(document.getElementById('atk').value);
+      const def = parseFloat(document.getElementById('def').value);
+      const power = parseFloat(document.getElementById('power').value);
+      let baseDamage = Math.floor(Math.floor(22 * power * atk / def) / 50) + 2;
+      document.getElementById('result').innerText = `${Math.floor(baseDamage * 0.85)} 〜 ${baseDamage}`;
+    }
+
+    function savePokemon() {
+      const name = document.getElementById('pokeName').value || "ななし";
+      const atk = document.getElementById('pokeAtk').value;
+      const spd = document.getElementById('pokeSpd').value;
+      const list = JSON.parse(localStorage.getItem('myPokemonList')) || [];
+      list.push({ id: Date.now(), name, atk, spd });
+      localStorage.setItem('myPokemonList', JSON.stringify(list));
+      renderList();
+      document.getElementById('pokeName').value = "";
+    }
+
+    function renderList() {
+      const list = JSON.parse(localStorage.getItem('myPokemonList')) || [];
+      const container = document.getElementById('pokemonList');
+      if (list.length === 0) { container.innerHTML = '<p class="text-slate-400 text-center py-4">登録なし</p>'; return; }
+      container.innerHTML = list.map(poke => `
+        <div class="flex items-center justify-between p-3 bg-slate-50 rounded-xl border border-slate-100">
+          <div><span class="font-bold">${poke.name}</span><span class="text-xs text-slate-400 ml-2">A:${poke.atk} / S:${poke.spd}</span></div>
+          <div class="flex gap-2">
+            <button onclick="applyToCalc(${poke.atk}, ${poke.spd})" class="text-xs bg-blue-100 text-blue-600 px-2 py-1 rounded font-bold">セット</button>
+            <button onclick="deletePokemon(${poke.id})" class="text-xs bg-red-100 text-red-500 px-2 py-1 rounded font-bold">削除</button>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    // セット時に素早さも連動させるように改良
+    function applyToCalc(atk, spd) {
+      document.getElementById('atk').value = atk;
+      document.getElementById('compareSpd').value = spd; // 素早さ比較用にもセット
+      switchTab('calc'); // タブをダメ計に切り替え
+      calculate();
+    }
+
+    function deletePokemon(id) {
+      let list = JSON.parse(localStorage.getItem('myPokemonList')) || [];
+      list = list.filter(p => p.id !== id);
+      localStorage.setItem('myPokemonList', JSON.stringify(list));
+      renderList();
+    }
+
+    const speedBenchmarks = [
+      { name: '最速ドラパルト', actualSpeed: 213, type: 'benchmark' },
+      { name: '最速ガブリアス', actualSpeed: 169, type: 'benchmark' },
+      { name: '最速ウーラオス', actualSpeed: 163, type: 'benchmark' },
+      { name: '準速ウーラオス', actualSpeed: 149, type: 'benchmark' },
+      { name: '無振りハッサム', actualSpeed: 85, type: 'benchmark' }
+    ];
+
+    function renderSpeedList() {
+      const mySpd = parseInt(document.getElementById('compareSpd').value) || 0;
+      const combinedList = [...speedBenchmarks, { name: '▶ 自分', actualSpeed: mySpd, type: 'user' }].sort((a, b) => b.actualSpeed - a.actualSpeed);
+      document.getElementById('speedListContainer').innerHTML = combinedList.map(poke => {
+        const isUser = poke.type === 'user';
+        return `<div class="flex justify-between items-center p-3 rounded-lg border ${isUser ? 'bg-indigo-100 border-indigo-300 shadow-sm' : 'bg-slate-50 border-slate-100'}">
+          <span class="${isUser ? 'text-indigo-800 font-black' : 'text-slate-700 font-bold'}">${poke.name}</span>
+          <span class="font-mono text-lg ${isUser ? 'text-indigo-800 font-black' : 'text-slate-700'}">${poke.actualSpeed}</span>
+        </div>`;
+      }).join('');
+    }
+  </script>
+</body>
+</html>
